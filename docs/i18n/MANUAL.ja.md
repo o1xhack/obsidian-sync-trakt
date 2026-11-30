@@ -37,10 +37,9 @@
 
 ### 3a. Trakt アプリケーションを作成
 
-1. [Trakt](https://app.trakt.tv) にサインインし、[Create API application](https://app.trakt.tv/settings/apps/api/new) を開く
+1. [Trakt](https://app.trakt.tv) にサインインし、[Create API application](https://developer.trakt.tv/apps/new) を開く
 2. 任意の名前を付ける（例：「Sync Trakt」）
-3. **Redirect URIs** に `urn:ietf:wg:oauth:2.0:oob` を入力
-4. **Create** をクリック。**Client ID** と **Client Secret** をコピー
+3. Development アプリを作成し、**Client ID** をコピーします。Trakt で開発者アカウントの確認を求められた場合は、[セットアップガイド](SETUP.ja.md)を参照してください。
 
 ### 3b.（任意）メタデータとポスターの提供元を設定
 
@@ -59,16 +58,16 @@ TMDB の完全な申請手順と OMDb 無料キーの有効化手順は
 
 ## 4. 認証フロー
 
-1. **設定 → Traktr** を開く
-2. **Trakt Client ID** と **Client Secret** を貼り付け
-3. **Connect to Trakt** をクリック — モーダルが URL と短いデバイスコードを表示
+1. **設定 → Sync Trakt** を開く
+2. **Trakt Client ID** を貼り付けます。
+3. **Connect** をクリック — モーダルが URL と短いデバイスコードを表示
 4. ブラウザで URL を訪問、コードを入力、アクセスを承認
 5. モーダルは Trakt をポーリングし、認証されると自動的に閉じる
 6. Connection status フィールドに「Connected to Trakt」と表示される
 
-アクセスを取り消すには、設定タブで **Disconnect** をクリックするか、コマンド **Traktr: Disconnect account** を実行します。
+保存した接続を解除するには、設定の **Disconnect** をクリックするか、**Sync Trakt: Disconnect account** を実行します。
 
-アクセストークンは各同期前に自動更新されます（手動の再認証は不要）。
+アクセストークンは自動で更新されます。既存の接続では同じ Client ID を使用できます。Trakt で以前のセッションが無効になった場合は、**Reconnect** から一度だけ再認証してください。
 
 ---
 
@@ -79,8 +78,7 @@ TMDB の完全な申請手順と OMDb 無料キーの有効化手順は
 | 設定 | 説明 |
 |---|---|
 | Trakt Client ID | Trakt API アプリケーションから。 |
-| Trakt Client Secret | 同じアプリケーションページから。 |
-| Connection status | 現在の状態を表示；接続または切断ボタン。 |
+| Connection status | 接続状態を表示します。接続、再接続、切断ができます。 |
 
 ### メタデータとポスターのプロバイダー
 

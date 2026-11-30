@@ -83,6 +83,7 @@ export default class TraktrPlugin extends Plugin {
   private lastSavedSyncedSettingsJson = "";
   private autoSyncIntervalId: number | null = null;
   private dailyNotesAutoSyncIntervalId: number | null = null;
+  private authModal: AuthModal | null = null;
   private statusBarEl: HTMLElement | null = null;
 
   async onload() {
@@ -124,6 +125,8 @@ export default class TraktrPlugin extends Plugin {
       },
     );
 
+    this.register(() => this.authModal?.close());
+
     // Settings tab
     this.addSettingTab(new TraktrSettingTab(this.app, this));
 
@@ -164,14 +167,7 @@ export default class TraktrPlugin extends Plugin {
     this.addCommand({
       id: "trakt-connect",
       name: t("cmd.connect"),
-      callback: () => {
-        const tNow = getTranslator(this.settings.uiLanguage);
-        if (!this.settings.clientId || !this.settings.clientSecret) {
-          new Notice(tNow("notice.needCredentials"));
-          return;
-        }
-        this.startAuth();
-      },
+      callback: () => this.startAuth(),
     });
 
     this.addCommand({
@@ -185,12 +181,7 @@ export default class TraktrPlugin extends Plugin {
           confirm: "confirm.disconnect.confirm",
         });
         if (!confirmed) return;
-        this.settings.accessToken = "";
-        this.settings.refreshToken = "";
-        this.settings.tokenExpiresAt = 0;
-        await this.saveSettings();
-        this.configureAutoSync();
-        this.configureDailyNotesAutoSync();
+        await this.disconnectTrakt();
         new Notice(tNow("auth.connection.disconnectedNotice"));
       },
     });
@@ -874,13 +865,37 @@ export default class TraktrPlugin extends Plugin {
   /**
    * Start the Trakt device auth flow.
    */
-  startAuth(): void {
-    const modal = new AuthModal(this.app, this.settings, async () => {
-      await this.saveSettings();
-      this.configureAutoSync();
-      this.configureDailyNotesAutoSync();
-    });
-    modal.open();
+  startAuth(onConnected?: () => void): void {
+    if (!this.settings.clientId) {
+      new Notice(getTranslator(this.settings.uiLanguage)("notice.needCredentials"));
+      return;
+    }
+    if (this.authModal) return;
+
+    this.authModal = new AuthModal(
+      this.app,
+      this.settings,
+      async () => {
+        await this.saveSettings();
+        this.configureAutoSync();
+        this.configureDailyNotesAutoSync();
+        onConnected?.();
+      },
+      () => {
+        this.authModal = null;
+      },
+    );
+    this.authModal.open();
+  }
+
+  async disconnectTrakt(): Promise<void> {
+    this.authModal?.close();
+    this.settings.accessToken = "";
+    this.settings.refreshToken = "";
+    this.settings.tokenExpiresAt = 0;
+    await this.saveSettings();
+    this.configureAutoSync();
+    this.configureDailyNotesAutoSync();
   }
 
   /**

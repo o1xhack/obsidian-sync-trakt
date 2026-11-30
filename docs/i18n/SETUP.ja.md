@@ -6,17 +6,12 @@ Sync Trakt をあなたのアカウントに接続するまでの完全なフロ
 
 ## 1. Trakt — OAuth アプリケーションを作成
 
-プラグインがあなたの Trakt アカウントに対して認証できるようにするために必須。
+1. [Trakt](https://app.trakt.tv) にサインインします。無料アカウントで利用できます。
+2. [API Applications](https://developer.trakt.tv/apps) を開きます。案内が表示された場合は、Developer パネルで認証済みの GitHub アカウントを連携します。
+3. [個人利用の Development アプリ](https://developer.trakt.tv/apps/new)（例：`Sync Trakt`）を作成し、**Client ID** をコピーします。プラグインはデバイスコード認証を使用するため、ブラウザーのコールバックや Client Secret は不要です。
+   Trakt の Development アプリ作成フォームでは **Redirect URIs** が必須です。フォームの例 `http://localhost:5173/callback` を入力してください。
 
-1. [Trakt](https://app.trakt.tv) にサインイン（無料アカウントで OK）
-2. [Create API application](https://app.trakt.tv/settings/apps/api/new) を開く
-3. フォームに記入：
-   - **Name** — 任意、例：`Sync Trakt`
-   - **Redirect URIs** — **必ず正確に** `urn:ietf:wg:oauth:2.0:oob` ⚠️ — これはデバイス認証フローの固定文字列。1 文字でも違うと Connect が 401 で失敗します
-   - **Description / JavaScript (CORS) origins** — 任意。空欄のままで構いません
-4. **Create** をクリック。アプリページに **Client ID** と **Client Secret** が表示されます（Secret 横の目アイコンをクリックで表示）
-
-両方の値はあとで [API Applications ページ](https://app.trakt.tv/settings/apps/api) からアプリをクリックすればいつでも確認できます。
+既存の Client ID と接続は引き続き使えます。Trakt で以前のセッションが無効になった場合は、プラグイン設定の **Reconnect** から同じ Client ID で一度だけ再認証してください。
 
 ## 2. TMDB — v3 API キーを取得
 
@@ -52,10 +47,10 @@ TMDB キーなしでポスターを取得したい場合、または TMDB に画
 
 ### Authentication
 
-1. 手順 1 で取得した **Trakt client ID** と **Trakt client secret** を貼り付け
-2. **Connect** をクリック — ポップアップに `trakt.tv/activate` の URL と 8 文字のユーザーコードが表示されます
+1. 手順 1 で取得した **Trakt client ID** を貼り付けます。
+2. **Connect** をクリックすると、Trakt の認証 URL とユーザーコードが表示されます。
 3. 任意のブラウザで URL を開き、Trakt にログイン、コードを貼り付けて **Continue** をクリック
-4. ポップアップは自動で閉じ、**Connection status** が **Traktr connected** に変わります
+4. ポップアップは自動で閉じ、**Connection status** が **Connected to Trakt** に変わります
 
 ### メタデータとポスター
 
@@ -87,7 +82,7 @@ TMDB キーなしでポスターを取得したい場合、または TMDB に画
 
 ### Connect が 401 で失敗
 
-ほぼ確実に Trakt OAuth アプリの Redirect URI が間違っています。**必ず正確に** `urn:ietf:wg:oauth:2.0:oob` でなければなりません。[API Applications ページ](https://app.trakt.tv/settings/apps/api) でアプリをクリック、フィールドを修正、保存、再度 Connect を試してください。
+[API Applications](https://developer.trakt.tv/apps) で対象アプリの Client ID を確認してください。Development アプリでは、所有者または招待されたテスターのアカウントでサインインします。同期時にセッションの期限切れが表示された場合は、同じ Client ID で **Reconnect** を実行してください。
 
 ### TMDB が API キー申請を拒否
 
@@ -111,7 +106,7 @@ TMDB キーなしでポスターを取得したい場合、または TMDB に画
 
 | トークン | URL |
 |---|---|
-| Trakt client ID + secret | [Trakt API Applications](https://app.trakt.tv/settings/apps/api) → アプリをクリック |
+| Trakt client ID + secret | [Trakt API Applications](https://developer.trakt.tv/apps) → アプリをクリック |
 | TMDB API key (v3 auth) | <https://www.themoviedb.org/settings/api> |
 | OMDb API key | OMDb の有効化メール。再申請は <https://www.omdbapi.com/apikey.aspx> |
 

@@ -42,10 +42,9 @@ Or via [BRAT](https://github.com/TfTHacker/obsidian42-brat): add the beta plugin
 ### 3a. Create a Trakt application
 
 1. Sign in to [Trakt](https://app.trakt.tv) and open
-   [Create API application](https://app.trakt.tv/settings/apps/api/new)
+   [Create API application](https://developer.trakt.tv/apps/new)
 2. Give it any name (e.g. "Traktr")
-3. For **Redirect URIs**, enter `urn:ietf:wg:oauth:2.0:oob`
-4. Click **Create**. Copy the **Client ID** and **Client Secret**
+3. Create a Development app and copy its **Client ID**. Follow the [setup guide](SETUP.md#1-trakt--create-an-oauth-application) if Trakt asks you to verify your developer account.
 
 ### 3b. (Optional) Configure metadata and poster providers
 
@@ -64,16 +63,16 @@ free-key activation steps.
 
 ## 4. Authentication flow
 
-1. Open **Settings → Traktr**
-2. Paste your **Trakt Client ID** and **Client Secret**
-3. Click **Connect to Trakt** — a modal opens showing a URL and a short device code
+1. Open **Settings → Sync Trakt**
+2. Paste your **Trakt Client ID**.
+3. Click **Connect** — a modal opens showing a URL and a short device code
 4. Visit the URL in a browser, enter the code, and approve access
 5. The modal polls Trakt and closes automatically once authorized
 6. The Connection status field shows "Connected to Trakt"
 
-To revoke access, click **Disconnect** in the settings tab or run the command **Traktr: Disconnect account**.
+To clear the saved connection, click **Disconnect** in settings or run **Sync Trakt: Disconnect account**.
 
-Access tokens are refreshed automatically before each sync (no manual re-authentication needed).
+Access tokens are refreshed automatically. An existing connection continues to use the same Client ID. If Trakt has invalidated an older session, click **Reconnect** and approve access once.
 
 ---
 
@@ -84,8 +83,7 @@ Access tokens are refreshed automatically before each sync (no manual re-authent
 | Setting | Description |
 |---|---|
 | Trakt Client ID | From your Trakt API application. |
-| Trakt Client Secret | From the same application page. |
-| Connection status | Shows current state; buttons to connect or disconnect. |
+| Connection status | Shows current state; connect, reconnect, or disconnect here. |
 
 ### Metadata and poster providers
 

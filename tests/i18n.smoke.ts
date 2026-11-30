@@ -26,8 +26,12 @@ import {
 } from "../src/note-renderer";
 import {
   pickTraktTranslation,
+  pollDeviceToken,
+  requestDeviceCode,
   type TraktTranslation,
 } from "../src/trakt-api";
+import { AuthModal, ensureValidToken } from "../src/trakt-auth";
+import { rejects } from "node:assert/strict";
 import {
   pickBestTranslation,
   cacheEntryFreshness,
@@ -3460,7 +3464,6 @@ void (async () => {
       "notice.syncComplete",
       "notice.syncFailed",
       "auth.connection.disconnectedNotice",
-      "auth.connection.needCredentialsNotice",
       "authModal.codeCopied",
       "authModal.success",
       "tmdb.cache.clear.notice",
@@ -5928,6 +5931,141 @@ void (async () => {
       ),
       "disabled source preserves existing watchlist state",
     );
+  }
+
+  console.log("\n[Trakt OAuth] Client ID only, token rotation, and upgrade safety");
+  {
+    const stub = await import("./stub-obsidian");
+    const status = { headers: {} };
+    const issued = {
+      access_token: "issued-access",
+      refresh_token: "issued-refresh",
+      created_at: Math.floor(Date.now() / 1000),
+      expires_in: 604800,
+    };
+    const device = {
+      device_code: "device-code",
+      user_code: "pair-code",
+      verification_url: "https://auth.trakt.tv/activate",
+      interval: 5,
+      expires_in: 600,
+    };
+    stub.resetRequestUrlMock(({ url }) => ({
+      ...status, status: 200, json: url.endsWith("/code") ? device : issued,
+    }));
+    assertEq(await requestDeviceCode("public-client"), device, "device code is returned");
+    assertEq(await pollDeviceToken(device.device_code, "public-client"), issued, "device code yields a token");
+    assertEq(stub.requestUrlMock.calls[0].url, "https://auth.trakt.tv/oauth/device/code", "device code uses OAuth host");
+    assertEq(stub.requestUrlMock.calls[0].body, JSON.stringify({
+      client_id: "public-client",
+    }), "requesting a code requires only the client ID");
+    assertEq(stub.requestUrlMock.calls[1].url, "https://auth.trakt.tv/oauth/device/token", "device poll uses OAuth host");
+    assertEq(stub.requestUrlMock.calls[1].body, JSON.stringify({
+      code: device.device_code, client_id: "public-client",
+    }), "device polls omit the deprecated secret");
+
+    stub.resetRequestUrlMock(() => ({ ...status, status: 400, json: null }));
+    assertEq(await pollDeviceToken(device.device_code, "public-client"), null, "HTTP 400 device poll remains pending");
+    stub.resetRequestUrlMock(() => ({ ...status, status: 429, json: null }));
+    await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 429, isRetryable: true });
+
+    for (const clientSecret of ["", "saved-legacy-secret"]) {
+      const settings = withSettings({
+        clientId: "public-client",
+        clientSecret,
+        accessToken: "saved-access",
+        refreshToken: "saved-refresh",
+        tokenExpiresAt: Date.now() + 86400000,
+      });
+      let saves = 0;
+      const save = () => { saves++; return Promise.resolve(); };
+      stub.resetRequestUrlMock(() => ({ ...status, status: 200, json: issued }));
+      await ensureValidToken(settings, save);
+      assertEq(stub.requestUrlMock.calls.length, 0, "existing valid access token is reused");
+
+      settings.tokenExpiresAt = Date.now() - 1;
+      await ensureValidToken(settings, save);
+      assertEq(stub.requestUrlMock.calls[0].url, "https://auth.trakt.tv/oauth/token", "renewal uses OAuth host");
+      assertEq(JSON.parse(stub.requestUrlMock.calls[0].body ?? "{}").refresh_token,
+        "saved-refresh", "saved refresh token is sent");
+      assertNotContains(stub.requestUrlMock.calls[0].body ?? "", "client_secret", "renewal omits the secret");
+      assertEq(settings.accessToken, issued.access_token, "rotated access token is kept");
+      assertEq(settings.refreshToken, issued.refresh_token, "rotated single-use refresh token is kept");
+      assertEq(settings.tokenExpiresAt, (issued.created_at + issued.expires_in) * 1000,
+        "expiry is updated with the new token");
+      assertEq(settings.clientSecret, clientSecret, "legacy secret remains in settings");
+      assertEq(saves, 1, "rotation is persisted once");
+
+      settings.tokenExpiresAt = Date.now() - 1;
+      stub.resetRequestUrlMock(() => ({ ...status, status: 503, json: null }));
+      await rejects(ensureValidToken(settings, save), /Try syncing again/u);
+      stub.resetRequestUrlMock(() => ({
+        ...status, status: 400, json: { error: "invalid_grant", error_description: "session not found" },
+      }));
+      await rejects(ensureValidToken(settings, save), /Please reconnect/u);
+      stub.resetRequestUrlMock(() => ({ ...status, status: 200, json: {} }));
+      await rejects(ensureValidToken(settings, save), /invalid token response/u);
+      assertEq(settings.refreshToken, issued.refresh_token, "failed refresh preserves the saved token");
+      assertEq(saves, 1, "failed refresh does not overwrite credentials on disk");
+
+      stub.resetRequestUrlMock(() => {
+        settings.accessToken = "";
+        settings.refreshToken = "";
+        settings.tokenExpiresAt = 0;
+        return { ...status, status: 200, json: issued };
+      });
+      await rejects(ensureValidToken(settings, save), /connection changed/u);
+      assertEq(settings.accessToken, "", "late refresh response cannot undo disconnect");
+      assertEq(saves, 1, "late refresh response is not persisted");
+    }
+
+    const settings = withSettings({ clientId: "public-client" });
+    let saves = 0;
+    let scheduledPoll: (() => void) | undefined;
+    const originalWindow = globalThis.window;
+    globalThis.window = {
+      setInterval: () => 1,
+      clearInterval: () => undefined,
+      setTimeout: (callback: () => void) => {
+        scheduledPoll = callback;
+        return 2;
+      },
+      clearTimeout: () => { scheduledPoll = undefined; },
+    } as unknown as Window & typeof globalThis;
+    try {
+      let completePoll: (value: { status: number; json: unknown; headers: Record<string, string> }) => void = () => undefined;
+      const pendingPoll = new Promise<Parameters<typeof completePoll>[0]>((resolve) => {
+        completePoll = resolve;
+      });
+      stub.resetRequestUrlMock(({ url }) => url.endsWith("/code")
+        ? { ...status, status: 200, json: device }
+        : pendingPoll,
+      );
+      const modal = new AuthModal(new stub.App() as never, settings, async () => {
+        saves++;
+      }, () => undefined);
+      const element = {
+        empty() {},
+        addClass() {},
+        setText() {},
+        createEl() { return element; },
+        addEventListener() {},
+      };
+      Object.assign(modal, { contentEl: element });
+      await modal.onOpen();
+      const runPoll = scheduledPoll;
+      assertTrue(!!runPoll, "auth starts polling with only a client ID");
+      scheduledPoll = undefined;
+      runPoll?.();
+      assertEq(scheduledPoll, undefined, "no second poll while the first request is pending");
+      modal.onClose();
+      completePoll({ ...status, status: 200, json: issued });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assertEq(settings.accessToken, "", "closing the modal discards a late approval");
+      assertEq(saves, 0, "closing the modal does not save late tokens");
+    } finally {
+      globalThis.window = originalWindow;
+    }
   }
 
   console.log(`\n${"=".repeat(60)}`);

@@ -42,6 +42,14 @@ export interface ReleaseHighlight {
  */
 export const RELEASE_LOG: ReleaseLogEntry[] = [
   {
+    version: "1.4.1",
+    isBugfix: true,
+    titleEn: "Trakt sign-in with a Client ID",
+    titleZh: "仅需客户端 ID 即可连接 Trakt",
+    en: "New Trakt apps can connect with just a Client ID. Existing connections keep their credentials, and a failed refresh no longer clears them. If Trakt has invalidated an older session, choose Reconnect in settings and approve access with your existing Client ID.",
+    zh: "新建的 Trakt 应用只需填写客户端 ID 即可连接。已有连接保留原凭据，刷新失败时不会清除凭据。如果 Trakt 已使旧会话失效，请在设置中选择「重新连接」，用原来的客户端 ID 再授权一次。",
+  },
+  {
     version: "1.4.0",
     titleEn: "Flexible poster sources and safer watchlist cleanup",
     titleZh: "灵活的海报来源与更安全的想看状态清理",

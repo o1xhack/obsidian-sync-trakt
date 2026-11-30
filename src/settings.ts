@@ -289,7 +289,7 @@ export function getEffectiveTemplateLanguage(
 export interface TraktrSettings {
   // Authentication
   clientId: string;
-  clientSecret: string;
+  clientSecret: string; // Retained for legacy plugin versions.
   accessToken: string;
   refreshToken: string;
   tokenExpiresAt: number;
@@ -1710,25 +1710,25 @@ export class TraktrSettingTab extends PluginSettingTab {
           }),
       );
 
-    new Setting(containerEl)
-      .setName(t("auth.clientSecret.name"))
-      .setDesc(t("auth.clientSecret.desc"))
-      .addText((text) =>
-        text
-          .setPlaceholder(t("auth.clientSecret.name"))
-          .setValue(this.plugin.settings.clientSecret)
-          .onChange(async (value) => {
-            this.plugin.settings.clientSecret = value.trim();
-            await this.plugin.saveSettings();
-          }),
-      );
-
     const connectionSetting = new Setting(containerEl).setName(
       t("auth.connection.name"),
     );
 
-    if (this.plugin.settings.accessToken) {
-      connectionSetting.setDesc(t("auth.connection.connected"));
+    const connected = !!this.plugin.settings.accessToken;
+    connectionSetting
+      .setDesc(t(connected ? "auth.connection.connected" : "auth.connection.notConnected"))
+      .addButton((btn) =>
+        btn
+          .setButtonText(t(connected ? "auth.connection.reconnect" : "auth.connection.connect"))
+          .setCta()
+          .onClick(() => this.plugin.startAuth(() => {
+            if (this.containerEl.contains(connectionSetting.settingEl)) {
+              this.display();
+            }
+          })),
+      );
+
+    if (connected) {
       connectionSetting.addButton((btn) =>
         btn
           .setButtonText(t("auth.connection.disconnect"))
@@ -1740,31 +1740,8 @@ export class TraktrSettingTab extends PluginSettingTab {
               confirm: "confirm.disconnect.confirm",
             });
             if (!confirmed) return;
-            this.plugin.settings.accessToken = "";
-            this.plugin.settings.refreshToken = "";
-            this.plugin.settings.tokenExpiresAt = 0;
-            await this.plugin.saveSettings();
-            this.plugin.configureAutoSync();
-            this.plugin.configureDailyNotesAutoSync();
+            await this.plugin.disconnectTrakt();
             new Notice(t("auth.connection.disconnectedNotice"));
-            this.display();
-          }),
-      );
-    } else {
-      connectionSetting.setDesc(t("auth.connection.notConnected"));
-      connectionSetting.addButton((btn) =>
-        btn
-          .setButtonText(t("auth.connection.connect"))
-          .setCta()
-          .onClick(() => {
-            if (
-              !this.plugin.settings.clientId ||
-              !this.plugin.settings.clientSecret
-            ) {
-              new Notice(t("auth.connection.needCredentialsNotice"));
-              return;
-            }
-            this.plugin.startAuth();
             this.display();
           }),
       );

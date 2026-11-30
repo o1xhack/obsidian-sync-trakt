@@ -36,10 +36,9 @@
 
 ### 3a. 创建 Trakt 应用
 
-1. 登录 [Trakt](https://app.trakt.tv)，打开 [Create API application](https://app.trakt.tv/settings/apps/api/new)
+1. 登录 [Trakt](https://app.trakt.tv)，打开 [Create API application](https://developer.trakt.tv/apps/new)
 2. 起个名字（比如 "Sync Trakt"）
-3. **Redirect URIs** 填 `urn:ietf:wg:oauth:2.0:oob`
-4. 点 **Create**。复制 **Client ID** 和 **Client Secret**
+3. 创建 Development 应用并复制 **Client ID**。如果 Trakt 要求验证开发者账号，请参阅[安装指南](SETUP.zh-CN.md)。
 
 ### 3b.（可选）配置元数据与海报服务
 
@@ -57,16 +56,16 @@ TMDB 的完整申请流程和 OMDb 免费 key 激活步骤见
 
 ## 4. 授权流程
 
-1. 打开 **设置 → Traktr**
-2. 粘贴 **Trakt Client ID** 和 **Client Secret**
-3. 点 **Connect to Trakt** —— 弹窗显示一个 URL 和一个简短的设备码
+1. 打开 **设置 → Sync Trakt**
+2. 粘贴 **Trakt 客户端 ID**。
+3. 点 **Connect** —— 弹窗显示一个 URL 和一个简短的设备码
 4. 在浏览器打开 URL，输入设备码，授权
 5. 弹窗轮询 Trakt，授权完成后自动关闭
 6. Connection status 字段显示 "Connected to Trakt"
 
-要撤销访问，点设置面板里的 **Disconnect**，或运行命令 **Traktr: Disconnect account**。
+要清除已保存的连接，点击设置里的**断开连接**，或运行 **Sync Trakt: 断开账号**。
 
-每次同步前 access token 自动刷新（无需手动重新授权）。
+插件会自动刷新访问令牌。已有连接继续使用原来的 Client ID。如果 Trakt 已使旧会话失效，请点击**重新连接**并重新授权一次。
 
 ---
 
@@ -77,8 +76,7 @@ TMDB 的完整申请流程和 OMDb 免费 key 激活步骤见
 | 设置项 | 说明 |
 |---|---|
 | Trakt Client ID | 来自你的 Trakt API 应用。 |
-| Trakt Client Secret | 来自同一个应用页面。 |
-| Connection status | 显示当前状态；提供连接或断开按钮。 |
+| Connection status | 显示当前状态，可连接、重新连接或断开连接。 |
 
 ### 元数据与海报服务
 

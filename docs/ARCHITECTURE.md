@@ -293,7 +293,7 @@ Highlighted new fields in 0.2.0 are marked `[0.2.0]`:
 interface TraktrSettings {
   // ── Authentication ──
   clientId: string;
-  clientSecret: string;
+  clientSecret: string;  // Legacy stored field, unused by OAuth requests
   accessToken: string;
   refreshToken: string;
   tokenExpiresAt: number;
@@ -474,6 +474,11 @@ Two independent caches with different concerns and lifetimes.
 ## 6. API mapping
 
 ### Trakt endpoints used
+
+OAuth uses `https://auth.trakt.tv` and the device-code grant with only the
+Client ID. Trakt media and sync requests use `https://api.trakt.tv`. A
+successful refresh persists both rotated tokens. Failed refreshes leave the
+stored session available for retry or reauthorization.
 
 | Endpoint | When called | Purpose |
 |---|---|---|
