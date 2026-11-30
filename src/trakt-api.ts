@@ -79,6 +79,8 @@ export async function pollDeviceToken(
       client_id: clientId,
     }),
     throw: false,
+  }).catch(() => {
+    throw new TraktApiError("Could not reach Trakt.", 0, true);
   });
 
   if (resp.status === 200) {
@@ -106,7 +108,7 @@ export async function pollDeviceToken(
   throw new TraktApiError(
     `Token poll failed: ${resp.status}`,
     resp.status,
-    false
+    resp.status === 408 || (resp.status >= 500 && resp.status < 600),
   );
 }
 

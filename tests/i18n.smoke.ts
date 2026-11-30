@@ -5968,6 +5968,10 @@ void (async () => {
     assertEq(await pollDeviceToken(device.device_code, "public-client"), null, "HTTP 400 device poll remains pending");
     stub.resetRequestUrlMock(() => ({ ...status, status: 429, json: null }));
     await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 429, isRetryable: true });
+    stub.resetRequestUrlMock(() => ({ ...status, status: 503, json: null }));
+    await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 503, isRetryable: true });
+    stub.resetRequestUrlMock(() => ({ ...status, status: 418, json: null }));
+    await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 418, isRetryable: false });
 
     for (const clientSecret of ["", "saved-legacy-secret"]) {
       const settings = withSettings({
@@ -6037,10 +6041,12 @@ void (async () => {
       const pendingPoll = new Promise<Parameters<typeof completePoll>[0]>((resolve) => {
         completePoll = resolve;
       });
-      stub.resetRequestUrlMock(({ url }) => url.endsWith("/code")
-        ? { ...status, status: 200, json: device }
-        : pendingPoll,
-      );
+      let pollAttempts = 0;
+      stub.resetRequestUrlMock(({ url }) => {
+        if (url.endsWith("/code")) return { ...status, status: 200, json: device };
+        if (++pollAttempts === 1) throw new Error("Temporary connection loss");
+        return pendingPoll;
+      });
       const modal = new AuthModal(new stub.App() as never, settings, async () => {
         saves++;
       }, () => undefined);
@@ -6057,7 +6063,12 @@ void (async () => {
       assertTrue(!!runPoll, "auth starts polling with only a client ID");
       scheduledPoll = undefined;
       runPoll?.();
-      assertEq(scheduledPoll, undefined, "no second poll while the first request is pending");
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const retry = scheduledPoll as (() => void) | undefined;
+      assertTrue(!!retry, "a temporary transport error schedules another poll");
+      scheduledPoll = undefined;
+      retry?.();
+      assertEq(scheduledPoll, undefined, "no overlapping poll while the retry is pending");
       modal.onClose();
       completePoll({ ...status, status: 200, json: issued });
       await new Promise<void>((resolve) => setImmediate(resolve));

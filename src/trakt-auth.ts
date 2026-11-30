@@ -143,13 +143,13 @@ export class AuthModal extends Modal {
           }
         } catch (e) {
           if (this.cancelled) return;
-          if (!(e instanceof TraktApiError && e.statusCode === 429)) {
+          if (!(e instanceof TraktApiError && e.isRetryable)) {
             stop(t("authModal.errorPrefix", {
               msg: e instanceof Error ? e.message : String(e),
             }));
             return;
           }
-          pollIntervalMs += 5000;
+          if (e.statusCode === 429) pollIntervalMs += 5000;
         }
 
         schedulePoll();
