@@ -5972,6 +5972,8 @@ void (async () => {
     await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 503, isRetryable: true });
     stub.resetRequestUrlMock(() => ({ ...status, status: 418, json: null }));
     await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 418, isRetryable: false });
+    stub.resetRequestUrlMock(() => ({ ...status, status: 409, json: null }));
+    await rejects(pollDeviceToken(device.device_code, "public-client"), { statusCode: 409, reason: "deviceCodeUsed" });
 
     for (const clientSecret of ["", "saved-legacy-secret"]) {
       const settings = withSettings({
@@ -6009,6 +6011,9 @@ void (async () => {
       await rejects(ensureValidToken(settings, save), /Please reconnect/u);
       stub.resetRequestUrlMock(() => ({ ...status, status: 200, json: {} }));
       await rejects(ensureValidToken(settings, save), /invalid token response/u);
+      settings.uiLanguage = "zh-CN";
+      await rejects(ensureValidToken(settings, save), /Trakt 返回的令牌响应无效/u);
+      settings.uiLanguage = "en";
       assertEq(settings.refreshToken, issued.refresh_token, "failed refresh preserves the saved token");
       assertEq(saves, 1, "failed refresh does not overwrite credentials on disk");
 

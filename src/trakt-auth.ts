@@ -4,10 +4,22 @@ import {
   pollDeviceToken,
   refreshAccessToken,
   TraktApiError,
+  TraktOAuthError,
   TraktRefreshRejectedError,
 } from "./trakt-api";
 import type { TraktrSettings } from "./settings";
 import { getTranslator } from "./i18n";
+
+function oauthErrorDescription(
+  error: unknown,
+  t: ReturnType<typeof getTranslator>,
+): string {
+  if (error instanceof TraktOAuthError) return t(`auth.error.${error.reason}`);
+  if (error instanceof TraktApiError && error.statusCode > 0) {
+    return t("auth.error.httpStatus", { status: error.statusCode });
+  }
+  return t("auth.error.requestFailed");
+}
 
 /**
  * Modal that displays the device auth flow UI.
@@ -135,7 +147,12 @@ export class AuthModal extends Modal {
             this.settings.tokenExpiresAt =
               (token.created_at + token.expires_in) * 1000;
 
-            await this.onSuccess();
+            try {
+              await this.onSuccess();
+            } catch {
+              if (!this.cancelled) stop(t("authModal.saveFailed"));
+              return;
+            }
             if (this.cancelled) return;
             new Notice(t("authModal.success"));
             this.close();
@@ -145,7 +162,7 @@ export class AuthModal extends Modal {
           if (this.cancelled) return;
           if (!(e instanceof TraktApiError && e.isRetryable)) {
             stop(t("authModal.errorPrefix", {
-              msg: e instanceof Error ? e.message : String(e),
+              msg: oauthErrorDescription(e, t),
             }));
             return;
           }
@@ -164,7 +181,7 @@ export class AuthModal extends Modal {
       if (this.cancelled) return;
       statusEl.setText(
         t("authModal.failedStart", {
-          msg: e instanceof Error ? e.message : String(e),
+          msg: oauthErrorDescription(e, t),
         }),
       );
     }
@@ -230,7 +247,7 @@ export async function ensureValidToken(
       throw new Error(t("auth.error.sessionExpired"));
     }
     throw new Error(t("auth.error.refreshFailed", {
-      msg: e instanceof Error ? e.message : String(e),
+      msg: oauthErrorDescription(e, t),
     }));
   });
   if (!token) return;

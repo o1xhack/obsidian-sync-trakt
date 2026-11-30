@@ -1171,6 +1171,10 @@ export const STRINGS = {
     "zh-CN": "Sync Trakt：已连接到 Trakt。",
   },
   "authModal.errorPrefix": { en: "Error: {msg}", "zh-CN": "错误：{msg}" },
+  "authModal.saveFailed": {
+    en: "Could not save the connection. Close this window and reconnect.",
+    "zh-CN": "无法保存连接，请关闭窗口后重新连接。",
+  },
   "authModal.failedStart": {
     en: "Failed to start auth: {msg}",
     "zh-CN": "无法开始授权：{msg}",
@@ -1180,6 +1184,34 @@ export const STRINGS = {
   "auth.error.notConnected": {
     en: "Not connected to Trakt. Please connect first.",
     "zh-CN": "尚未连接到 Trakt，请先连接。",
+  },
+  "auth.error.invalidDeviceCode": {
+    en: "The device code is invalid.",
+    "zh-CN": "设备码无效。",
+  },
+  "auth.error.deviceCodeUsed": {
+    en: "The device code has already been used.",
+    "zh-CN": "设备码已使用。",
+  },
+  "auth.error.deviceCodeExpired": {
+    en: "The device code has expired.",
+    "zh-CN": "设备码已过期。",
+  },
+  "auth.error.authorizationDenied": {
+    en: "Authorization was denied.",
+    "zh-CN": "授权已被拒绝。",
+  },
+  "auth.error.invalidTokenResponse": {
+    en: "Trakt returned an invalid token response.",
+    "zh-CN": "Trakt 返回的令牌响应无效。",
+  },
+  "auth.error.httpStatus": {
+    en: "Trakt returned HTTP {status}.",
+    "zh-CN": "Trakt 返回 HTTP {status}。",
+  },
+  "auth.error.requestFailed": {
+    en: "The request to Trakt failed.",
+    "zh-CN": "Trakt 请求失败。",
   },
   "auth.error.refreshFailed": {
     en: "Couldn't refresh the Trakt session. Try syncing again. ({msg})",

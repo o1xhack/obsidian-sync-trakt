@@ -24,6 +24,19 @@ export class TraktApiError extends Error {
   }
 }
 
+type TraktOAuthErrorReason =
+  | "invalidDeviceCode"
+  | "deviceCodeUsed"
+  | "deviceCodeExpired"
+  | "authorizationDenied"
+  | "invalidTokenResponse";
+
+export class TraktOAuthError extends TraktApiError {
+  constructor(public readonly reason: TraktOAuthErrorReason, statusCode: number) {
+    super(reason, statusCode, false);
+  }
+}
+
 function traktHeaders(clientId: string, accessToken?: string) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -91,16 +104,16 @@ export async function pollDeviceToken(
     return null;
   }
   if (resp.status === 404) {
-    throw new TraktApiError("Invalid device code.", 404, false);
+    throw new TraktOAuthError("invalidDeviceCode", 404);
   }
   if (resp.status === 409) {
-    throw new TraktApiError("Device code already used.", 409, false);
+    throw new TraktOAuthError("deviceCodeUsed", 409);
   }
   if (resp.status === 410) {
-    throw new TraktApiError("Device code expired.", 410, false);
+    throw new TraktOAuthError("deviceCodeExpired", 410);
   }
   if (resp.status === 418) {
-    throw new TraktApiError("User denied authorization.", 418, false);
+    throw new TraktOAuthError("authorizationDenied", 418);
   }
   if (resp.status === 429) {
     throw new TraktApiError("Polling too fast.", 429, true);
@@ -157,7 +170,7 @@ function readTokenResponse(json: unknown): TraktTokenResponse {
     typeof token.expires_in !== "number" || !Number.isFinite(token.expires_in) ||
     token.expires_in <= 0
   ) {
-    throw new TraktApiError("Trakt returned an invalid token response.", 200, false);
+    throw new TraktOAuthError("invalidTokenResponse", 200);
   }
   return token as TraktTokenResponse;
 }
