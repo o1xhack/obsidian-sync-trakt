@@ -36,10 +36,9 @@
 
 ### 3a. 建立 Trakt 應用
 
-1. 登入 [Trakt](https://app.trakt.tv)，開啟 [Create API application](https://app.trakt.tv/settings/apps/api/new)
+1. 登入 [Trakt](https://app.trakt.tv)，開啟 [Create API application](https://developer.trakt.tv/apps/new)
 2. 取個名字（比如 "Sync Trakt"）
-3. **Redirect URIs** 填 `urn:ietf:wg:oauth:2.0:oob`
-4. 點 **Create**。複製 **Client ID** 和 **Client Secret**
+3. 建立 Development 應用程式並複製 **Client ID**。若 Trakt 要求驗證開發者帳號，請參閱[安裝指南](SETUP.zh-TW.md)。
 
 ### 3b.（選填）設定元數據與海報服務
 
@@ -57,16 +56,16 @@ TMDB 的完整申請流程和 OMDb 免費 key 啟用步驟見
 
 ## 4. 授權流程
 
-1. 開啟 **設定 → Traktr**
-2. 貼上 **Trakt Client ID** 和 **Client Secret**
-3. 點 **Connect to Trakt** —— 彈窗顯示一個 URL 和一個簡短的裝置碼
+1. 開啟 **設定 → Sync Trakt**
+2. 貼上 **Trakt 用戶端 ID**。
+3. 點 **Connect** —— 彈窗顯示一個 URL 和一個簡短的裝置碼
 4. 在瀏覽器開啟 URL，輸入裝置碼，授權
 5. 彈窗輪詢 Trakt，授權完成後自動關閉
 6. Connection status 欄位顯示 "Connected to Trakt"
 
-要撤銷存取，點設定面板裡的 **Disconnect**，或執行命令 **Traktr: Disconnect account**。
+若要清除已儲存的連線，請點選設定中的 **Disconnect**，或執行 **Sync Trakt: Disconnect account**。
 
-每次同步前 access token 自動更新（無需手動重新授權）。
+外掛會自動更新存取權杖。既有連線會繼續使用原本的 Client ID。若 Trakt 已使舊工作階段失效，請點選**重新連線**並重新授權一次。
 
 ---
 
@@ -77,8 +76,7 @@ TMDB 的完整申請流程和 OMDb 免費 key 啟用步驟見
 | 設定項 | 說明 |
 |---|---|
 | Trakt Client ID | 來自你的 Trakt API 應用。 |
-| Trakt Client Secret | 來自同一個應用頁面。 |
-| Connection status | 顯示目前狀態；提供連線或斷開按鈕。 |
+| Connection status | 顯示目前狀態，可連線、重新連線或中斷連線。 |
 
 ### 元數據與海報服務
 

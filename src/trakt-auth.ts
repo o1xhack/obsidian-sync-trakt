@@ -4,9 +4,22 @@ import {
   pollDeviceToken,
   refreshAccessToken,
   TraktApiError,
+  TraktOAuthError,
+  TraktRefreshRejectedError,
 } from "./trakt-api";
 import type { TraktrSettings } from "./settings";
 import { getTranslator } from "./i18n";
+
+function oauthErrorDescription(
+  error: unknown,
+  t: ReturnType<typeof getTranslator>,
+): string {
+  if (error instanceof TraktOAuthError) return t(`auth.error.${error.reason}`);
+  if (error instanceof TraktApiError && error.statusCode > 0) {
+    return t("auth.error.httpStatus", { status: error.statusCode });
+  }
+  return t("auth.error.requestFailed");
+}
 
 /**
  * Modal that displays the device auth flow UI.
@@ -14,7 +27,7 @@ import { getTranslator } from "./i18n";
  */
 export class AuthModal extends Modal {
   private cancelled = false;
-  private pollInterval: number | null = null;
+  private pollTimer: number | null = null;
   private countdownInterval: number | null = null;
   private settings: TraktrSettings;
   private onSuccess: () => Promise<void>;
@@ -23,6 +36,7 @@ export class AuthModal extends Modal {
     app: App,
     settings: TraktrSettings,
     onSuccess: () => Promise<void>,
+    private onClosed: () => void,
   ) {
     super(app);
     this.settings = settings;
@@ -34,6 +48,7 @@ export class AuthModal extends Modal {
     contentEl.empty();
     contentEl.addClass("traktr-auth-modal");
     const t = getTranslator(this.settings.uiLanguage);
+    const clientId = this.settings.clientId;
 
     contentEl.createEl("h2", { text: t("authModal.title") });
 
@@ -43,9 +58,13 @@ export class AuthModal extends Modal {
     });
 
     try {
-      const deviceCode = await requestDeviceCode(this.settings.clientId);
+      const deviceCode = await requestDeviceCode(clientId);
 
       if (this.cancelled) return;
+      if (clientId !== this.settings.clientId) {
+        statusEl.setText(t("authModal.clientChanged"));
+        return;
+      }
 
       // Show instructions
       statusEl.setText(t("authModal.openLink"));
@@ -81,77 +100,97 @@ export class AuthModal extends Modal {
       });
       cancelBtn.addEventListener("click", () => this.close());
 
-      // Start countdown
       const expiresAt = Date.now() + deviceCode.expires_in * 1000;
-      this.countdownInterval = window.setInterval(() => {
-        const remaining = Math.max(
-          0,
-          Math.floor((expiresAt - Date.now()) / 1000),
-        );
-        countdownEl.setText(t("authModal.codeExpiresIn", { n: remaining }));
-        if (remaining <= 0) {
-          this.clearCountdown();
-          statusEl.setText(t("authModal.codeExpired"));
+      const stop = (message: string) => {
+        this.clearPolling();
+        this.clearCountdown();
+        statusEl.setText(message);
+      };
+      const showCountdown = () => {
+        const remainingMs = expiresAt - Date.now();
+        if (remainingMs <= 0) {
+          stop(t("authModal.codeExpired"));
+          return;
         }
-      }, 1000);
+        countdownEl.setText(t("authModal.codeExpiresIn", {
+          n: Math.ceil(remainingMs / 1000),
+        }));
+      };
+      this.countdownInterval = window.setInterval(showCountdown, 1000);
+      showCountdown();
 
-      // Start polling
-      const pollIntervalMs = (deviceCode.interval || 5) * 1000;
-      this.pollInterval = window.setInterval(() => {
-        void (async () => {
-          if (this.cancelled) {
-            this.clearPolling();
-            this.clearCountdown();
+      // Wait for each response before scheduling another poll. Trakt consumes
+      // the device code on success and asks clients to slow down on 429.
+      let pollIntervalMs = (deviceCode.interval || 5) * 1000;
+      const poll = async () => {
+        if (Date.now() >= expiresAt) {
+          stop(t("authModal.codeExpired"));
+          return;
+        }
+        if (clientId !== this.settings.clientId) {
+          stop(t("authModal.clientChanged"));
+          return;
+        }
+
+        try {
+          const token = await pollDeviceToken(deviceCode.device_code, clientId);
+          if (this.cancelled) return;
+          if (clientId !== this.settings.clientId) {
+            stop(t("authModal.clientChanged"));
             return;
           }
+          if (token) {
+            this.clearPolling();
+            this.clearCountdown();
+            this.settings.accessToken = token.access_token;
+            this.settings.refreshToken = token.refresh_token;
+            this.settings.tokenExpiresAt =
+              (token.created_at + token.expires_in) * 1000;
 
-          try {
-            const token = await pollDeviceToken(
-              deviceCode.device_code,
-              this.settings.clientId,
-              this.settings.clientSecret,
-            );
-
-            if (token) {
-              this.clearPolling();
-              this.clearCountdown();
-
-              // Save tokens
-              this.settings.accessToken = token.access_token;
-              this.settings.refreshToken = token.refresh_token;
-              this.settings.tokenExpiresAt =
-                (token.created_at + token.expires_in) * 1000;
-
+            try {
               await this.onSuccess();
-
-              new Notice(t("authModal.success"));
-              this.close();
+            } catch {
+              if (!this.cancelled) stop(t("authModal.saveFailed"));
+              return;
             }
-          } catch (e) {
-            if (e instanceof TraktApiError && !e.isRetryable) {
-              this.clearPolling();
-              this.clearCountdown();
-              statusEl.setText(
-                t("authModal.errorPrefix", { msg: e.message }),
-              );
-            }
-            // For retryable errors (429), just skip this poll cycle
+            if (this.cancelled) return;
+            new Notice(t("authModal.success"));
+            this.close();
+            return;
           }
-        })();
-      }, pollIntervalMs);
+        } catch (e) {
+          if (this.cancelled) return;
+          if (!(e instanceof TraktApiError && e.isRetryable)) {
+            stop(t("authModal.errorPrefix", {
+              msg: oauthErrorDescription(e, t),
+            }));
+            return;
+          }
+          if (e.statusCode === 429) pollIntervalMs += 5000;
+        }
+
+        schedulePoll();
+      };
+      const schedulePoll = () => {
+        if (Date.now() + pollIntervalMs < expiresAt) {
+          this.pollTimer = window.setTimeout(() => { void poll(); }, pollIntervalMs);
+        }
+      };
+      schedulePoll();
     } catch (e) {
+      if (this.cancelled) return;
       statusEl.setText(
         t("authModal.failedStart", {
-          msg: e instanceof Error ? e.message : String(e),
+          msg: oauthErrorDescription(e, t),
         }),
       );
     }
   }
 
   private clearPolling() {
-    if (this.pollInterval !== null) {
-      window.clearInterval(this.pollInterval);
-      this.pollInterval = null;
+    if (this.pollTimer !== null) {
+      window.clearTimeout(this.pollTimer);
+      this.pollTimer = null;
     }
   }
 
@@ -167,13 +206,14 @@ export class AuthModal extends Modal {
     this.clearPolling();
     this.clearCountdown();
     this.contentEl.empty();
+    this.onClosed();
   }
 }
 
 /**
  * Ensures the access token is still valid.
  * Refreshes it if expired or within a 1-hour buffer.
- * Throws if refresh fails (caller should prompt re-auth).
+ * Failed refreshes leave credentials available for retry or reauthorization.
  */
 export async function ensureValidToken(
   settings: TraktrSettings,
@@ -185,27 +225,39 @@ export async function ensureValidToken(
   }
 
   const bufferMs = 60 * 60 * 1000; // 1 hour
-  if (Date.now() < settings.tokenExpiresAt - bufferMs) {
+  const hasFreshToken = () =>
+    !!settings.accessToken && !!settings.refreshToken &&
+    Date.now() < settings.tokenExpiresAt - bufferMs;
+  if (hasFreshToken()) {
     return; // Token is still valid
   }
 
-  // Refresh the token
-  try {
-    const token = await refreshAccessToken(
-      settings.refreshToken,
-      settings.clientId,
-      settings.clientSecret,
-    );
-    settings.accessToken = token.access_token;
-    settings.refreshToken = token.refresh_token;
-    settings.tokenExpiresAt = (token.created_at + token.expires_in) * 1000;
-    await saveSettings();
-  } catch {
-    // Clear tokens on refresh failure
-    settings.accessToken = "";
-    settings.refreshToken = "";
-    settings.tokenExpiresAt = 0;
-    await saveSettings();
-    throw new Error(t("auth.error.sessionExpired"));
+  const { clientId, refreshToken } = settings;
+  const connectionChanged = () =>
+    clientId !== settings.clientId || refreshToken !== settings.refreshToken;
+
+  const token = await refreshAccessToken(refreshToken, clientId).catch((e: unknown) => {
+    if (connectionChanged()) {
+      if (hasFreshToken()) return;
+      throw new Error(t("auth.error.sessionChanged"));
+    }
+    if (e instanceof TraktRefreshRejectedError) {
+      // Preserve synced credentials. Another device may already have rotated
+      // this single-use token, and clearing it here could overwrite its update.
+      throw new Error(t("auth.error.sessionExpired"));
+    }
+    throw new Error(t("auth.error.refreshFailed", {
+      msg: oauthErrorDescription(e, t),
+    }));
+  });
+  if (!token) return;
+  if (connectionChanged()) {
+    // A reconnect, disconnect, or synced settings update won the race.
+    if (hasFreshToken()) return;
+    throw new Error(t("auth.error.sessionChanged"));
   }
+  settings.accessToken = token.access_token;
+  settings.refreshToken = token.refresh_token;
+  settings.tokenExpiresAt = (token.created_at + token.expires_in) * 1000;
+  await saveSettings();
 }

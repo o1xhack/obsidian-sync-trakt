@@ -8,22 +8,19 @@ plugin, and running your first sync.
 
 ## 1. Trakt — create an OAuth application
 
-Required so the plugin can authorize against your Trakt account.
+1. Sign in at [Trakt](https://app.trakt.tv) (a free account is fine).
+2. Open [API Applications](https://developer.trakt.tv/apps). If prompted,
+   connect a verified GitHub account in the Developer panel.
+3. [Create a Development app](https://developer.trakt.tv/apps/new) for
+   personal use (for example, `Sync Trakt`) and copy its **Client ID**.
+   The plugin uses a device code and does not use a browser callback or a
+   Client Secret.
+   Trakt requires a **Redirect URIs** entry when creating a Development app.
+   Enter `http://localhost:5173/callback`, the example shown in the form.
 
-1. Sign in at [Trakt](https://app.trakt.tv) (free account is fine)
-2. Open [Create API application](https://app.trakt.tv/settings/apps/api/new)
-3. Fill the form:
-   - **Name** — anything, e.g. `Sync Trakt`
-   - **Redirect URIs** — enter **exactly** `urn:ietf:wg:oauth:2.0:oob` ⚠️ — this
-     is the device-flow magic string. One character off and Connect will fail
-     with a 401
-   - **Description / JavaScript (CORS) origins** — optional; leave them blank
-4. Click **Create**. The app page now shows your **Client ID** and **Client Secret** (click
-   the eye icon next to Secret to reveal it)
-
-Both values stay accessible on the
-[API Applications page](https://app.trakt.tv/settings/apps/api) later — click
-your app to view them again.
+Already using Sync Trakt? Keep your existing Client ID and connection. If
+Trakt has invalidated an older session, click **Reconnect** in the plugin
+settings and approve access once using the same Client ID.
 
 ## 2. TMDB — get a v3 API key
 
@@ -80,13 +77,12 @@ open **Settings → Sync Trakt**.
 
 ### Authentication
 
-1. Paste **Trakt client ID** and **Trakt client secret** from step 1
-2. Click **Connect** — a modal pops up showing a verification URL
-   (`trakt.tv/activate`) and an 8-character user code
+1. Paste the **Trakt client ID** from step 1.
+2. Click **Connect** — a modal shows Trakt's verification URL and a user code.
 3. Visit the URL in any browser, log in to Trakt, paste the code, click
    **Continue**
 4. The modal closes automatically; the **Connection status** field changes
-   to **Traktr connected**
+   to **Connected to Trakt**
 
 ### TMDB
 
@@ -138,10 +134,10 @@ For a quick first test, leave only **Sync watchlist** on — most users have
 
 ### Connect fails with 401
 
-Almost always the Redirect URI in your Trakt OAuth app. It must be exactly
-`urn:ietf:wg:oauth:2.0:oob`. Open the
-[API Applications page](https://app.trakt.tv/settings/apps/api), click your
-app, fix the field, save, and try Connect again.
+Check that the Client ID matches the one shown for your app on
+[API Applications](https://developer.trakt.tv/apps). If you're using a
+Development app, sign in as its owner or an invited tester. If sync says the
+Trakt session has expired, use **Reconnect** with your existing Client ID.
 
 ### TMDB rejects the API key request
 
@@ -173,7 +169,7 @@ to use a different `Notes folder` in its settings.
 
 | Token | URL |
 |---|---|
-| Trakt client ID + secret | [Trakt API Applications](https://app.trakt.tv/settings/apps/api) → click your app |
+| Trakt client ID + secret | [Trakt API Applications](https://developer.trakt.tv/apps) → click your app |
 | TMDB API key (v3 auth) | <https://www.themoviedb.org/settings/api> |
 | OMDb API key | Your OMDb activation email; request a replacement at <https://www.omdbapi.com/apikey.aspx> |
 

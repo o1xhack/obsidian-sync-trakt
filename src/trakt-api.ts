@@ -11,6 +11,7 @@ import type {
 } from "./types";
 
 const TRAKT_BASE = "https://api.trakt.tv";
+const TRAKT_AUTH_BASE = "https://auth.trakt.tv";
 
 export class TraktApiError extends Error {
   constructor(
@@ -20,6 +21,19 @@ export class TraktApiError extends Error {
   ) {
     super(message);
     this.name = "TraktApiError";
+  }
+}
+
+type TraktOAuthErrorReason =
+  | "invalidDeviceCode"
+  | "deviceCodeUsed"
+  | "deviceCodeExpired"
+  | "authorizationDenied"
+  | "invalidTokenResponse";
+
+export class TraktOAuthError extends TraktApiError {
+  constructor(public readonly reason: TraktOAuthErrorReason, statusCode: number) {
+    super(reason, statusCode, false);
   }
 }
 
@@ -42,10 +56,11 @@ export async function requestDeviceCode(
   clientId: string
 ): Promise<TraktDeviceCodeResponse> {
   const resp = await requestUrl({
-    url: `${TRAKT_BASE}/oauth/device/code`,
+    url: `${TRAKT_AUTH_BASE}/oauth/device/code`,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ client_id: clientId }),
+    throw: false,
   });
 
   if (resp.status !== 200) {
@@ -67,38 +82,38 @@ export async function requestDeviceCode(
 export async function pollDeviceToken(
   deviceCode: string,
   clientId: string,
-  clientSecret: string
 ): Promise<TraktTokenResponse | null> {
   const resp = await requestUrl({
-    url: `${TRAKT_BASE}/oauth/device/token`,
+    url: `${TRAKT_AUTH_BASE}/oauth/device/token`,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       code: deviceCode,
       client_id: clientId,
-      client_secret: clientSecret,
     }),
     throw: false,
+  }).catch(() => {
+    throw new TraktApiError("Could not reach Trakt.", 0, true);
   });
 
   if (resp.status === 200) {
-    return resp.json as TraktTokenResponse;
+    return readTokenResponse(resp.json);
   }
   if (resp.status === 400) {
     // User hasn't authorized yet — keep polling
     return null;
   }
   if (resp.status === 404) {
-    throw new TraktApiError("Invalid device code.", 404, false);
+    throw new TraktOAuthError("invalidDeviceCode", 404);
   }
   if (resp.status === 409) {
-    throw new TraktApiError("User denied authorization.", 409, false);
+    throw new TraktOAuthError("deviceCodeUsed", 409);
   }
   if (resp.status === 410) {
-    throw new TraktApiError("Device code expired.", 410, false);
+    throw new TraktOAuthError("deviceCodeExpired", 410);
   }
   if (resp.status === 418) {
-    throw new TraktApiError("User denied authorization.", 418, false);
+    throw new TraktOAuthError("authorizationDenied", 418);
   }
   if (resp.status === 429) {
     throw new TraktApiError("Polling too fast.", 429, true);
@@ -106,7 +121,7 @@ export async function pollDeviceToken(
   throw new TraktApiError(
     `Token poll failed: ${resp.status}`,
     resp.status,
-    false
+    resp.status === 408 || (resp.status >= 500 && resp.status < 600),
   );
 }
 
@@ -116,22 +131,26 @@ export async function pollDeviceToken(
 export async function refreshAccessToken(
   refreshToken: string,
   clientId: string,
-  clientSecret: string
 ): Promise<TraktTokenResponse> {
   const resp = await requestUrl({
-    url: `${TRAKT_BASE}/oauth/token`,
+    url: `${TRAKT_AUTH_BASE}/oauth/token`,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       refresh_token: refreshToken,
       client_id: clientId,
-      client_secret: clientSecret,
+      // Device flow has no browser callback. Keep the legacy redirect value
+      // in the refresh payload for compatibility with existing connections.
       redirect_uri: "urn:ietf:wg:oauth:2.0:oob",
       grant_type: "refresh_token",
     }),
+    throw: false,
   });
 
   if (resp.status !== 200) {
+    if (resp.status === 400 && readOAuthError(resp) === "invalid_grant") {
+      throw new TraktRefreshRejectedError();
+    }
     throw new TraktApiError(
       `Token refresh failed: ${resp.status}`,
       resp.status,
@@ -139,7 +158,36 @@ export async function refreshAccessToken(
     );
   }
 
-  return resp.json as TraktTokenResponse;
+  return readTokenResponse(resp.json);
+}
+
+function readTokenResponse(json: unknown): TraktTokenResponse {
+  const token = json as Partial<TraktTokenResponse> | null;
+  if (
+    typeof token?.access_token !== "string" || !token.access_token ||
+    typeof token.refresh_token !== "string" || !token.refresh_token ||
+    typeof token.created_at !== "number" || !Number.isFinite(token.created_at) ||
+    typeof token.expires_in !== "number" || !Number.isFinite(token.expires_in) ||
+    token.expires_in <= 0
+  ) {
+    throw new TraktOAuthError("invalidTokenResponse", 200);
+  }
+  return token as TraktTokenResponse;
+}
+
+export class TraktRefreshRejectedError extends TraktApiError {
+  constructor() {
+    super("Trakt rejected the refresh token.", 400, false);
+  }
+}
+
+function readOAuthError(response: { json: unknown }): unknown {
+  try {
+    return (response.json as { error?: unknown } | null)?.error;
+  } catch {
+    // Obsidian's JSON accessor can throw for an empty or non-JSON response.
+    return undefined;
+  }
 }
 
 /**

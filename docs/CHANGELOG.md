@@ -9,6 +9,18 @@ For the full design rationale behind major changes, see [`specs/`](specs/).
 
 ## Unreleased
 
+## 1.4.1 — 2026-11-30
+
+### Fixed
+
+- Sync Trakt can connect to new Trakt API applications using only a Client ID.
+  Device authorization and token refresh now use Trakt's current OAuth host.
+- Existing connections keep their saved credentials. Refresh errors preserve
+  the local session, and users can reconnect with the same Client ID if
+  Trakt has invalidated an older session.
+- Updated authentication settings and the English, Simplified Chinese,
+  Traditional Chinese, and Japanese setup guides and manuals.
+
 ## 1.4.0 — 2026-08-03
 
 **Flexible poster sources and safer watchlist reconciliation.** This release

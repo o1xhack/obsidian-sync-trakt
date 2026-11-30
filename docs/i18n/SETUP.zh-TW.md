@@ -6,17 +6,12 @@
 
 ## 1. Trakt — 建立 OAuth 應用
 
-讓外掛能授權存取你的 Trakt 帳號必備。
+1. 登入 [Trakt](https://app.trakt.tv)（免費帳號即可）。
+2. 開啟 [API Applications](https://developer.trakt.tv/apps)。若有提示，請在 Developer 面板連結已驗證的 GitHub 帳號。
+3. [建立供個人使用的 Development 應用程式](https://developer.trakt.tv/apps/new)，例如 `Sync Trakt`，然後複製 **Client ID**。外掛使用裝置碼授權，無需瀏覽器回呼或 Client Secret。
+   Trakt 的 Development 應用程式表單要求填寫 **Redirect URIs**，填入表單範例 `http://localhost:5173/callback` 即可。
 
-1. 在 [Trakt](https://app.trakt.tv) 登入（免費帳號即可）
-2. 開啟 [Create API application](https://app.trakt.tv/settings/apps/api/new)
-3. 填表：
-   - **Name** —— 隨便填，比如 `Sync Trakt`
-   - **Redirect URIs** —— 必須**嚴格**填 `urn:ietf:wg:oauth:2.0:oob` ⚠️ —— 這是裝置授權流程的固定字串，差一個字元 Connect 會直接 401
-   - **Description / JavaScript (CORS) origins** —— 選填，留空即可
-4. 點 **Create**。頁面會顯示 **Client ID** 和 **Client Secret**（點 Secret 旁邊的眼睛圖示顯示）
-
-之後隨時可以回 [API Applications 頁面](https://app.trakt.tv/settings/apps/api)，點你的應用查看這兩個值。
+既有使用者可繼續使用原本的 Client ID 和連線。若 Trakt 已使舊工作階段失效，請在外掛設定中點選**重新連線**，以相同的 Client ID 重新授權一次。
 
 ## 2. TMDB — 申請 v3 API key
 
@@ -52,10 +47,10 @@
 
 ### Authentication
 
-1. 把第 1 步拿到的 **Trakt client ID** 和 **Trakt client secret** 貼上
-2. 點 **Connect** —— 彈窗顯示一個 `trakt.tv/activate` 的連結和一個 8 位使用者碼
+1. 貼上第 1 步取得的 **Trakt 用戶端 ID**。
+2. 點選**連線**，視窗會顯示 Trakt 的驗證網址和使用者代碼。
 3. 在瀏覽器裡開啟連結、登入 Trakt、貼上使用者碼、點 **Continue**
-4. 彈窗自動關閉；**Connection status** 變成 **Traktr connected**
+4. 彈窗自動關閉；**Connection status** 變成 **已連線至 Trakt**
 
 ### 元數據與海報
 
@@ -87,7 +82,7 @@
 
 ### Connect 報 401
 
-99% 的情況：Trakt OAuth 應用的 Redirect URI 錯了。必須嚴格是 `urn:ietf:wg:oauth:2.0:oob`。回 [API Applications 頁面](https://app.trakt.tv/settings/apps/api)，點你的應用，改這個欄位，儲存，再點 Connect。
+在 [API Applications](https://developer.trakt.tv/apps) 核對應用程式的 Client ID。若使用 Development 應用程式，請以擁有者或受邀測試者的帳號登入。若同步提示工作階段已過期，請使用原本的 Client ID **重新連線**。
 
 ### TMDB 拒絕 API key 申請
 
@@ -111,7 +106,7 @@
 
 | Token | URL |
 |---|---|
-| Trakt client ID + secret | [Trakt API Applications](https://app.trakt.tv/settings/apps/api) → 點你的應用 |
+| Trakt client ID + secret | [Trakt API Applications](https://developer.trakt.tv/apps) → 點你的應用 |
 | TMDB API key (v3 auth) | <https://www.themoviedb.org/settings/api> |
 | OMDb API key | OMDb 啟用郵件；需要重新申請時開啟 <https://www.omdbapi.com/apikey.aspx> |
 

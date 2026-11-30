@@ -10,7 +10,7 @@ type StubResponse = {
 };
 
 export const requestUrlMock = {
-  calls: [] as Array<{ url: string; method?: string; headers?: Record<string, string> }>,
+  calls: [] as Array<{ url: string; method?: string; headers?: Record<string, string>; body?: string }>,
   responder: null as null | ((
     req: { url: string },
   ) => StubResponse | Promise<StubResponse>),
@@ -36,6 +36,7 @@ export async function requestUrl(req: {
     url: req.url,
     method: req.method,
     headers: req.headers,
+    body: req.body,
   });
   if (!requestUrlMock.responder) {
     return { status: 200, json: {}, headers: {} as Record<string, string> };
